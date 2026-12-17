@@ -1,0 +1,40 @@
+name: Add index.wasm
+
+on:
+  push:
+    paths:
+      - .github/workflows/add-wasm.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add-wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch wasm from the official Godot 4.3 export templates
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 3 -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
+          unzip -j -o -q /tmp/templates.tpz "templates/web_nothreads_release.zip" -d /tmp
+          unzip -j -o -q /tmp/web_nothreads_release.zip "godot.wasm" -d /tmp/web
+          echo "fe5cebc590758c10bc4469be5a591e28edbde5ec8f458f21baeb83db50d028b9  /tmp/web/godot.wasm" | sha256sum -c -
+          cp /tmp/web/godot.wasm index.wasm
+          ls -l index.wasm
+          rm -rf /tmp/templates.tpz /tmp/web_nothreads_release.zip /tmp/web
+      - name: Commit index.wasm
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/add-wasm.yml
+          git add index.wasm
+          git commit -m "Add index.wasm (browser build)"
+          git push origin HEAD:main
